@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flying Pig</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a start screen with three modes; then three views share one canvas on the left (room in perspective, side view along v, top view) and a control rail sits on the right (stacked below on small screens). */
+:root{
+  --bg:#f3f5fa;
+  --panel:#ffffff;
+  --floor:#fbfcfe;
+  --ink:#141a2b;
+  --muted:#5b6478;
+  --line:#d3d9e6;
+  --accent:#1e44b4;      /* worksheet blue */
+  --accent-ink:#ffffff;
+  --vel:#0a7d55;         /* velocity: green */
+  --fg:#1d5fd6;          /* gravity: blue */
+  --ft:#7c3aed;          /* tension: purple */
+  --net:#e8740c;         /* net force: orange */
+  --acc:#c8102e;         /* acceleration: red */
+  --good:#0a7d55;
+  --pig:#f6b8c4;
+  --pig-edge:#8a4a58;
+  --wing:#ffffff;
+  --room:#eef1f7;
+  --plane:#7ea2dc;
+  --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
+    --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --fg:#6aa8ff; --ft:#b794f6;
+    --net:#ffa040; --acc:#ff5c5c; --good:#3fd6a0; --pig:#e9a3b2; --pig-edge:#f3d3da; --wing:#dfe4ef; --room:#1a2036; --plane:#6f8fd0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
+  --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --fg:#6aa8ff; --ft:#b794f6;
+  --net:#ffa040; --acc:#ff5c5c; --good:#3fd6a0; --pig:#e9a3b2; --pig-edge:#f3d3da; --wing:#dfe4ef; --room:#1a2036; --plane:#6f8fd0;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.35}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px;height:100%;max-width:1600px;margin:0 auto}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.caption{color:var(--muted);font-size:1.05rem;flex:1;min-width:200px}
+.modebtn{font:inherit;font-size:.85rem;font-weight:700;color:var(--accent);background:transparent;border:1.5px solid var(--accent);border-radius:8px;padding:4px 10px;cursor:pointer}
+.floorwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--floor);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:100%}
+.rail{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto}
+.rail>*{flex-shrink:0}
+.group{display:flex;flex-direction:column;gap:8px}
+.label{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;font:inherit;font-weight:700;padding:10px 12px;border-radius:8px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;min-width:80px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{flex:1;min-width:0;padding:6px 4px;font-size:.85rem}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1.5px solid var(--accent);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-weight:700;font-size:.85rem;padding:7px 2px;border:0;background:transparent;color:var(--accent);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile span{font-size:.78rem;color:var(--muted)}
+label.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
+label.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px;margin-left:auto}
+.sw.v{background:var(--vel)} .sw.g{background:var(--fg)} .sw.t{background:var(--ft)} .sw.n{background:var(--net)} .sw.a{background:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{font-size:.8rem;color:var(--muted)}
+/* practice */
+.prob{border:1px solid var(--line);border-radius:8px;padding:10px;font-size:.95rem;background:var(--floor)}
+.ans{display:grid;grid-template-columns:1fr 78px auto 18px;gap:6px;align-items:center;font-size:.92rem}
+.ans input{font:inherit;width:100%;padding:5px 6px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.ans .mk{font-weight:700}
+.mk.ok{color:var(--good)} .mk.no{color:var(--acc)}
+.sol{border-left:3px solid var(--good);padding:6px 10px;font-size:.88rem;background:var(--floor)}
+.sol div{margin:2px 0}
+/* start screen */
+.menu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);overflow:auto}
+.menu .box{max-width:1000px;width:100%}
+.menu h2{font-size:2rem;margin:0}
+.menu p{color:var(--muted);margin:6px 0 0;font-size:1.1rem}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.card{text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.card:hover,.card:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.card b{font-size:1.35rem;color:var(--accent)}
+.card span{color:var(--muted)}
+.card small{color:var(--muted);font-size:.85rem;margin-top:auto}
+@media (max-width:820px){
+  html,body{height:auto}
+  .app{grid-template-columns:1fr;height:auto}
+  .floorwrap{flex:none}
+  .cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="menu" id="menu" hidden>
+  <div class="box">
+    <h2>Flying Pig</h2>
+    <p>A toy on a string flies in a horizontal circle. How do you want to work?</p>
+    <div class="cards">
+      <button class="card" data-mode="practicum"><b>Practicum</b><span>For the 6.9 practicum. Watch the flying pig from three views and decide which one makes the FBD easy to draw. No numbers or answers.</span><small>Not in real time</small></button>
+      <button class="card" data-mode="sandbox"><b>Sandbox</b><span>Change the string length, speed and mass, and see every force, the VAD and the time for 10 circles. Cut the string to see what happens.</span><small>Everything is shown</small></button>
+      <button class="card" data-mode="practice"><b>Practice</b><span>Get a problem about a flying toy (a pig, an airplane, a bat or a space shuttle) with some data given. Solve for the unknowns and check your answers.</span><small>Then fly 10 laps to check your time</small></button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <section class="stage">
+    <div class="head">
+      <h1>Flying Pig<span id="modeName"></span></h1>
+      <div class="caption" id="caption"></div>
+      <button class="modebtn" id="changeMode">Change mode</button>
+    </div>
+    <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="A flying toy on a string flying in a horizontal circle, seen from the room, from behind the toy, and from above"></canvas></div>
+  </section>
+
+  <aside class="rail">
+    <!-- practice: the problem -->
+    <div class="group" data-modes="practice">
+      <div class="label">Toy</div>
+      <div class="seg" id="toyPick" role="group" aria-label="Toy">
+        <button data-toy="pig">Pig</button><button data-toy="plane">Plane</button><button data-toy="bat">Bat</button><button data-toy="shuttle">Shuttle</button>
+      </div>
+      <div class="prob" id="probText"></div>
+      <div id="answers" class="group"></div>
+      <div class="row">
+        <button class="btn" id="check">Check</button>
+        <button class="btn ghost" id="showSol">Show solution</button>
+      </div>
+      <div id="solution" class="sol" hidden></div>
+      <button class="btn ghost" id="newProb">New problem</button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="play">Play</button>
+      <button class="btn ghost" id="reset">Reset</button>
+    </div>
+    <div class="row" data-modes="sandbox solved">
+      <button class="btn ghost" id="laps">Fly 10 laps</button>
+      <button class="btn ghost" id="cut" data-modes="sandbox">Cut the string</button>
+    </div>
+
+    <div class="group">
+      <label for="pos"><span id="toyWord">Pig</span>'s position: <b id="posOut">0°</b> <span id="posName" class="hint"></span></label>
+      <input type="range" id="pos" min="0" max="359" step="1" value="0">
+      <div class="row">
+        <button class="btn ghost small" data-p="270">A front</button>
+        <button class="btn ghost small" data-p="0">B right</button>
+        <button class="btn ghost small" data-p="90">C back</button>
+        <button class="btn ghost small" data-p="180">D left</button>
+      </div>
+    </div>
+
+    <div class="group" data-modes="sandbox">
+      <div class="label">Toy</div>
+      <div class="seg" id="toyPick2" role="group" aria-label="Toy">
+        <button data-toy="pig">Pig</button><button data-toy="plane">Plane</button><button data-toy="bat">Bat</button><button data-toy="shuttle">Shuttle</button>
+      </div>
+      <label for="len">String length <i>L</i>: <b id="lenOut">110</b> cm</label>
+      <input type="range" id="len" min="50" max="160" step="1" value="110">
+      <label for="spd">Toy's speed: <b id="spdOut">3.09</b> m/s</label>
+      <input type="range" id="spd" min="0.5" max="5.5" step="0.01" value="3.09">
+      <label for="mass">Mass: <b id="massOut">127</b> g</label>
+      <input type="range" id="mass" min="50" max="300" step="1" value="127">
+    </div>
+
+    <div class="tiles" data-modes="sandbox">
+      <div class="tile"><b id="rR">0</b><span>radius <i>r</i> (cm)</span></div>
+      <div class="tile"><b id="rH">0</b><span>height of the cone <i>h</i> (cm)</span></div>
+      <div class="tile"><b id="rTh">0</b><span>angle from vertical</span></div>
+      <div class="tile"><b id="rFg">0</b><span><span class="fname" data-t="g"></span> (N)</span></div>
+      <div class="tile"><b id="rFt">0</b><span><span class="fname" data-t="T"></span> (N)</span></div>
+      <div class="tile"><b id="rNet">0</b><span>Σ<i>F</i> (N)</span></div>
+      <div class="tile"><b id="rT">0</b><span>time for 1 circle (s)</span></div>
+      <div class="tile"><b id="rT10">0</b><span>time for 10 circles (s)</span></div>
+    </div>
+    <label class="chk" data-modes="sandbox"><input type="checkbox" id="cHide">Hide the times</label>
+
+    <div class="group">
+      <div class="label">Vectors</div>
+      <label class="chk"><input type="checkbox" id="cV" checked>Velocity <i>v</i><span class="sw v"></span></label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cT" checked>Tension <span class="fname" data-t="T"></span><span class="sw t"></span></label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cG" checked>Gravity <span class="fname" data-t="g"></span><span class="sw g"></span></label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cN">Net force Σ<i>F</i><span class="sw n"></span></label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cA">Acceleration <i>a</i><span class="sw a"></span></label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cVAD">VAD (side view)</label>
+    </div>
+
+    <div class="group">
+      <div class="label">Show</div>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cRoomVec" checked>Vectors in the room view</label>
+      <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cPlane">The useful plane (room view)</label>
+      <label class="chk"><input type="checkbox" id="cABCD" checked>Label positions A–D (room view)</label>
+      <label class="chk" data-modes="sandbox"><input type="checkbox" id="cDim">Label <i>L</i>, <i>r</i>, <i>h</i> (side view)</label>
+      <label class="chk"><input type="checkbox" id="cSlow">Slow motion</label>
+      <div class="hint" data-modes="practicum">Drag the pig, or press Play, and compare the three views. Where would you stand to draw a useful FBD? The animation is not in real time. Key: Space play/pause.</div>
+      <div class="hint" data-modes="practice">Use g = 10 N/kg. Answers within 2% count. Until you solve it, the animation is not in real time; after that, Fly 10 laps runs in real time so you can check your time.</div>
+      <div class="hint" data-modes="sandbox">The toy's motor sets its speed; the string swings out until gravity and tension add to the net force needed for that circle. g = 10 N/kg. Keys: Space play/pause, R reset, L 10 laps, C cut the string.</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  /* ---------- model (SI, g = 10 N/kg) ----------
+     Conical pendulum: string length L, toy speed v (set by its motor), mass m.
+     The angle θ from the vertical satisfies v² = g L sin²θ / cosθ (ΣF = F_g tanθ = m v²/r, r = L sinθ).
+     h = L cosθ, F_T = m g / cosθ, ΣF = m g tanθ, period T = 2πr/v = 2π√(h/g) (no m).
+     3D coords: X right, Y up (0 at the hanger), Z toward the viewer. The toy goes counterclockwise seen from above:
+     X = r cosφ, Z = -r sinφ (at φ = 0 it is at the right edge, flying away from the viewer). */
+  var g=10,CEIL=2.4,MAXTH=70*Math.PI/180,SLOW_LAP=6;   // SLOW_LAP: seconds per lap on screen when not in real time
+  var MODES={practicum:'Practicum',sandbox:'Sandbox',practice:'Practice'};
+  var TOYS={
+    pig:{name:'flying pig',Name:'Pig',X:'P',mass:[100,150],top:0.085},
+    plane:{name:'toy airplane',Name:'Airplane',X:'A',mass:[70,130],top:0.045},
+    bat:{name:'flying bat',Name:'Bat',X:'B',mass:[50,100],top:0.045},
+    shuttle:{name:'toy space shuttle',Name:'Shuttle',X:'U',mass:[120,200],top:0.05}
+  };
+  var mode=null,toy='pig',prob=null;
+  var L=1.10,v=3.09,m=0.127,th,r,h,phi=0,running=false,last=0,flap=0;   // flap = wing-beat / propeller phase
+  var watch=null;            // {t, startPhi} while flying 10 laps; {done:t} afterwards
+  var cut=null;              // {x,y,z,vx,vy,vz,t,landed,phi,path:[]} after the string is cut
+  var W=1100,H=640;
+  var RV={cx:265,cy:70,S:140,k:0.35};            // room view: hanger on screen, px per m, depth squash
+  var SV={x0:545,hx:680,hy:62};                  // side view: hanger on screen
+  var TV={cx:835,cy:488,K:95};                   // top view
+  var cv=document.getElementById('cv'),ctx=cv.getContext('2d'),wrap=document.getElementById('wrap');
+  var $=function(id){return document.getElementById(id)};
+  var col={};
+
+  function solve(){
+    var lo=1e-5,hi=MAXTH;
+    for(var i=0;i<80;i++){var mid=(lo+hi)/2,s=Math.sin(mid),f=g*L*s*s/Math.cos(mid)-v*v;if(f>0)hi=mid;else lo=mid;}
+    th=(lo+hi)/2;r=L*Math.sin(th);h=L*Math.cos(th);
+  }
+  function setGeom(Lm,thRad){L=Lm;v=Math.sqrt(g*L*Math.sin(thRad)*Math.sin(thRad)/Math.cos(thRad));solve();}
+  function vmax(){var s=Math.sin(MAXTH);return Math.sqrt(g*L*s*s/Math.cos(MAXTH));}
+  function period(){return 2*Math.PI*r/v;}
+  function unlocked(){return mode==='practice'&&prob&&(prob.solved||prob.revealed);}
+  function realTime(){return mode==='sandbox'||unlocked();}
+  function X(){return TOYS[toy].X;}
+  function toyPos(){
+    if(cut) return {x:cut.x,y:cut.y,z:cut.z};
+    return {x:r*Math.cos(phi),y:-h,z:-r*Math.sin(phi)};
+  }
+  function toyVel(){
+    if(cut) return {x:cut.vx,y:cut.vy,z:cut.vz};
+    return {x:-v*Math.sin(phi),y:0,z:-v*Math.cos(phi)};
+  }
+
+  function step(dt){
+    flap+=dt*2*Math.PI*4;   // 4 wing beats per second
+    if(cut){
+      if(cut.landed) return;
+      var n=Math.ceil(dt/0.004),hh=dt/n;
+      for(var i=0;i<n;i++){
+        cut.vy-=g*hh;cut.x+=cut.vx*hh;cut.y+=cut.vy*hh;cut.z+=cut.vz*hh;cut.t+=hh;
+        if(cut.y<=-CEIL){cut.y=-CEIL;cut.landed=true;running=false;break;}
+      }
+      cut.path.push({x:cut.x,y:cut.y,z:cut.z});
+      return;
+    }
+    phi+=v/r*dt;
+    if(watch&&watch.t!==undefined){
+      watch.t+=dt;
+      if(phi-watch.startPhi>=20*Math.PI){phi=watch.startPhi+20*Math.PI;watch={done:watch.t};running=false;}
+    }
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function readColors(){
+    var cs=getComputedStyle(document.documentElement);
+    ['floor','ink','muted','line','accent','vel','fg','ft','net','acc','pig','pig-edge','wing','room','plane'].forEach(function(k){col[k]=cs.getPropertyValue('--'+k).trim();});
+  }
+  function fam(){return getComputedStyle(document.body).fontFamily;}
+  function arrow(x1,y1,x2,y2,c,w){
+    var Ln=Math.hypot(x2-x1,y2-y1);if(Ln<2) return;
+    var a=Math.atan2(y2-y1,x2-x1),hd=Math.min(5+w*2.2,Ln*0.6);
+    ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=w;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-Math.cos(a)*hd*0.8,y2-Math.sin(a)*hd*0.8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-hd*Math.cos(a-0.45),y2-hd*Math.sin(a-0.45));ctx.lineTo(x2-hd*Math.cos(a+0.45),y2-hd*Math.sin(a+0.45));ctx.closePath();ctx.fill();
+  }
+  function text(s,x,y,size,c,align,bold){
+    ctx.font=(bold?'700 ':'')+size+'px '+fam();ctx.textAlign=align||'left';ctx.textBaseline='middle';
+    ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle=col.floor;ctx.strokeText(s,x,y);ctx.fillStyle=c;ctx.fillText(s,x,y);
+  }
+  function vlab(main,sub,x,y,c,align){
+    ctx.font='italic 700 16px '+fam();var w1=ctx.measureText(main).width;
+    ctx.font='700 11px '+fam();var w2=sub?ctx.measureText(sub).width+1:0;
+    var x0=align==='right'?x-w1-w2:align==='center'?x-(w1+w2)/2:x;
+    ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle=col.floor;ctx.fillStyle=c;
+    ctx.font='italic 700 16px '+fam();ctx.strokeText(main,x0,y);ctx.fillText(main,x0,y);
+    if(sub){ctx.font='700 11px '+fam();ctx.strokeText(sub,x0+w1+1,y+6);ctx.fillText(sub,x0+w1+1,y+6);}
+  }
+  function dashed(pts,c,w,dash){
+    ctx.save();ctx.strokeStyle=c;ctx.lineWidth=w;ctx.setLineDash(dash||[6,5]);ctx.beginPath();
+    pts.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);});ctx.stroke();ctx.restore();
+  }
+  function ceiling(x,y,hw){
+    ctx.fillStyle=col.line;ctx.fillRect(x-hw,y-12,2*hw,12);
+    ctx.strokeStyle=col.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-hw,y);ctx.lineTo(x+hw,y);ctx.stroke();
+    ctx.fillStyle=col.muted;ctx.fillRect(x-9,y,18,7);
+  }
+  function hull(pts){
+    pts=pts.slice().sort(function(a,b){return a[0]-b[0]||a[1]-b[1];});
+    var cr=function(o,a,b){return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);},lo=[],up=[],i;
+    for(i=0;i<pts.length;i++){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],pts[i])<=0)lo.pop();lo.push(pts[i]);}
+    for(i=pts.length-1;i>=0;i--){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],pts[i])<=0)up.pop();up.push(pts[i]);}
+    up.pop();lo.pop();return lo.concat(up);
+  }
+  function poly(pts,fill,stroke,w){
+    ctx.beginPath();pts.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);});ctx.closePath();
+    if(fill){ctx.fillStyle=fill;ctx.fill();} if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.lineJoin='round';ctx.stroke();}
+  }
+
+  /* ---------- 3D toys ----------
+     Each toy is built in its own frame (f = forward along v, u = up along the string so it banks, s = f x u = its right side),
+     in metres (exaggerated about 1.3x so it reads), and drawn through a view's projection proj(point) -> [x, y, depth]
+     (bigger depth = nearer the viewer), back to front. The same model is used in all three views. */
+  function toyFrame(){
+    var vel=toyVel(),hl=Math.hypot(vel.x,vel.z)||1,f={x:vel.x/hl,y:0,z:vel.z/hl};
+    if(cut) return {f:f,u:{x:0,y:1,z:0}};
+    var ux=Math.cos(phi),uz=-Math.sin(phi);                  // outward radial
+    return {f:f,u:{x:-ux*Math.sin(th),y:Math.cos(th),z:-uz*Math.sin(th)}};   // up = along the string
+  }
+  function toy3D(pos,f,u,proj,PS){
+    var s={x:f.y*u.z-f.z*u.y,y:f.z*u.x-f.x*u.z,z:f.x*u.y-f.y*u.x};
+    var W3=function(a,b,c){a*=PS;b*=PS;c*=PS;return {x:pos.x+f.x*a+s.x*b+u.x*c,y:pos.y+f.y*a+s.y*b+u.y*c,z:pos.z+f.z*a+s.z*b+u.z*c};};
+    var S3=function(a,b,c){return proj(W3(a,b,c));};
+    var parts=[];
+    var ell=function(cf,cs,cu,af,as,au,fill,edge){
+      var pts=[];
+      for(var i=-4;i<=4;i++){var la=i/4*Math.PI/2;for(var j=0;j<20;j++){var lo=j/20*2*Math.PI;
+        pts.push(S3(cf+af*Math.cos(la)*Math.cos(lo),cs+as*Math.cos(la)*Math.sin(lo),cu+au*Math.sin(la)));}}
+      parts.push({d:S3(cf,cs,cu)[2],draw:function(){poly(hull(pts),fill,edge,1.2);}});
+    };
+    var pl=function(list,fill,edge,dq,w){
+      var pts=list.map(function(q){return S3(q[0],q[1],q[2]);}),d=dq?S3(dq[0],dq[1],dq[2])[2]:pts.reduce(function(a,p){return a+p[2];},0)/pts.length;
+      parts.push({d:d,draw:function(){poly(pts,fill,edge,w||1);}});
+    };
+    var dot=function(q,ref,c,rad){   // a small dot (eye) shown only on the side facing the viewer
+      var p=S3(q[0],q[1],q[2]),pr=S3(ref[0],ref[1],ref[2]);
+      parts.push({d:p[2]+1e-6,draw:function(){if(p[2]>=pr[2]-0.01*PS){ctx.fillStyle=c;ctx.beginPath();ctx.arc(p[0],p[1],rad,0,Math.PI*2);ctx.fill();}}});
+    };
+    var lineP=function(list,c,w,dref){
+      var pts=list.map(function(q){return S3(q[0],q[1],q[2]);});
+      parts.push({d:dref===undefined?S3(list[0][0],list[0][1],list[0][2])[2]:dref,draw:function(){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();pts.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);});ctx.stroke();}});
+    };
+    var lift;
+    if(toy==='pig'){
+      var edge=col['pig-edge'];lift=0.12+0.07*Math.sin(flap);
+      [-1,1].forEach(function(sg){
+        pl([[0.05,sg*0.05,0.06],[0.03,sg*0.16,0.06+lift*0.6],[-0.01,sg*0.27,0.06+lift],[-0.05,sg*0.22,0.045+lift*0.8],[-0.07,sg*0.14,0.04+lift*0.45],[-0.07,sg*0.05,0.05]],col.wing,edge,[-0.01,sg*0.16,0.08]);
+        pl([[0.15,sg*0.035,0.08],[0.13,sg*0.055,0.13],[0.12,sg*0.02,0.09]],col.pig,edge,[0.135,sg*0.04,0.1]);
+        dot([0.205,sg*0.03,0.055],[0.15,0,0.03],col.ink,1.6);
+      });
+      [[0.07,0.05],[0.07,-0.05],[-0.07,0.05],[-0.07,-0.05]].forEach(function(q){lineP([[q[0],q[1],-0.05],[q[0],q[1],-0.12]],edge,3.5,-1e9);});
+      var tl=[];for(var t=0;t<=1.001;t+=0.1){tl.push([-0.14-0.03*t,0.02*Math.sin(t*9),0.02+0.02*Math.cos(t*9)]);}
+      lineP(tl,edge,1.3);
+      ell(0,0,0,0.14,0.09,0.085,col.pig,edge);
+      ell(0.15,0,0.03,0.07,0.07,0.07,col.pig,edge);
+      ell(0.215,0,0.015,0.02,0.034,0.028,'rgb(236,150,168)',edge);
+    } else if(toy==='plane'){
+      var pe='#6b5a1e',yb='#f2c94c',wg='#c9d2e0';
+      [-1,1].forEach(function(sg){
+        pl([[0.05,sg*0.03,0],[0.03,sg*0.27,0.02],[-0.03,sg*0.27,0.02],[-0.05,sg*0.03,0]],wg,pe,[0,sg*0.15,0.01]);              // wing
+        pl([[-0.12,sg*0.02,0.01],[-0.13,sg*0.09,0.015],[-0.165,sg*0.09,0.015],[-0.165,sg*0.02,0.01]],wg,pe,[-0.14,sg*0.05,0.012]);  // tailplane
+      });
+      pl([[-0.12,0,0.03],[-0.165,0,0.1],[-0.185,0,0.1],[-0.175,0,0.03]],yb,pe,[-0.16,0,0.06]);   // fin
+      ell(0,0,0,0.17,0.035,0.04,yb,pe);                       // fuselage
+      ell(0.06,0,0.03,0.045,0.022,0.022,'#bfe3ff',pe);        // canopy
+      ell(0.165,0,0,0.025,0.025,0.025,'#9b8a4a',pe);          // nose
+      var pa=flap*2.5,c1=Math.cos(pa)*0.075,s1=Math.sin(pa)*0.075;
+      lineP([[0.19,c1,s1],[0.19,-c1,-s1]],'#3a3f4b',3,S3(0.19,0,0)[2]+1e-6);   // propeller
+    } else if(toy==='bat'){
+      var be='#1f1a24',bb='#4a4150',bw='#6a5d76';lift=0.05+0.12*Math.sin(flap);
+      [-1,1].forEach(function(sg){
+        pl([[0.04,sg*0.03,0.02],[0.05,sg*0.18,0.02+lift*0.6],[0.0,sg*0.34,0.02+lift],[-0.03,sg*0.26,0.01+lift*0.75],[-0.07,sg*0.29,lift*0.8],[-0.05,sg*0.18,lift*0.5],[-0.09,sg*0.17,lift*0.45],[-0.06,sg*0.03,0.0]],bw,be,[-0.01,sg*0.17,0.03]);
+        pl([[0.085,sg*0.012,0.03],[0.075,sg*0.03,0.085],[0.062,sg*0.034,0.03]],bb,be,[0.075,sg*0.025,0.05]);
+        dot([0.112,sg*0.015,0.02],[0.08,0,0.01],'#f3e9a6',1.6);
+      });
+      ell(0,0,0,0.075,0.045,0.045,bb,be);
+      ell(0.08,0,0.01,0.035,0.035,0.035,bb,be);
+    } else {   // shuttle
+      var se='#3a3f4b',sw='#f4f5f7',sk='#2a2d35';
+      [-1,1].forEach(function(sg){
+        pl([[0.06,sg*0.04,-0.03],[-0.15,sg*0.18,-0.035],[-0.175,sg*0.18,-0.035],[-0.175,sg*0.04,-0.03]],sw,se,[-0.08,sg*0.11,-0.03]);
+      });
+      pl([[-0.1,0,0.04],[-0.18,0,0.14],[-0.2,0,0.14],[-0.19,0,0.04]],sw,se,[-0.16,0,0.08]);
+      [[0,0.012],[0.025,-0.01],[-0.025,-0.01]].forEach(function(q){ell(-0.2,q[0],q[1],0.018,0.014,0.014,sk,se);});
+      ell(0,0,0,0.19,0.045,0.05,sw,se);
+      ell(0.17,0,-0.005,0.028,0.03,0.03,sk,se);
+      ell(0.12,0,0.035,0.022,0.026,0.012,sk,se);
+    }
+    parts.sort(function(a,b){return a.d-b.d;}).forEach(function(p){p.draw();});
+  }
+
+  /* ---------- room view (perspective) ---------- */
+  function P(x,y,z){return [RV.cx+x*RV.S, RV.cy-y*RV.S+z*RV.S*RV.k];}
+  function projR(q){var p=P(q.x,q.y,q.z);return [p[0],p[1],q.z];}
+  function drawRoom(){
+    ctx.fillStyle=col.room;ctx.fillRect(0,0,530,H);
+    var showFloor=mode!=='practicum';   // the practicum view has no floor (it's only needed for cutting the string)
+    if(showFloor){
+      var fy=P(0,-CEIL,-2.2)[1];   // back edge of the floor (2.2 m behind the hanger)
+      ctx.fillStyle=col.floor;ctx.fillRect(0,fy,530,H-fy);
+      ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,fy);ctx.lineTo(530,fy);ctx.stroke();
+      text('floor',14,fy+14,12,col.muted,'left');
+    }
+    text('From where you stand',14,20,15,col.ink,'left',true);
+    if(!realTime()) text('Animation is not in real time',14,40,12,col.muted,'left');
+    ceiling(RV.cx,RV.cy,110);
+    var pos=toyPos(),pp=P(pos.x,pos.y,pos.z);
+    if($('cPlane').checked&&!cut&&visible('cPlane')){
+      var ux=Math.cos(phi),uz=-Math.sin(phi),s0=-0.25,s1=r+0.35,y0=0.05,y1=-h-0.35;
+      var q=[P(ux*s0,y0,uz*s0),P(ux*s1,y0,uz*s1),P(ux*s1,y1,uz*s1),P(ux*s0,y1,uz*s0)];
+      ctx.save();ctx.fillStyle=col.plane;ctx.globalAlpha=0.2;ctx.beginPath();q.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);});ctx.closePath();ctx.fill();
+      ctx.globalAlpha=0.7;ctx.strokeStyle=col.plane;ctx.lineWidth=1;ctx.stroke();ctx.restore();
+    }
+    var top=P(0,0,0),bot=P(0,-h-0.45,0);
+    dashed([top,bot],col.muted,1.2,[5,4]);
+    var ring=function(a0,a1,c,w){var pts=[];for(var t=a0;t<=a1+1e-9;t+=Math.PI/60){pts.push(P(r*Math.cos(t),-h,-r*Math.sin(t)));}dashed(pts,c,w);};
+    ring(0,Math.PI,col.muted,1.2);
+    if($('cABCD').checked&&!cut){   // A front, B right, C back, D left (as on the practicum page)
+      [['A',3*Math.PI/2,0,18],['B',0,16,0],['C',Math.PI/2,0,-16],['D',Math.PI,-16,0]].forEach(function(o){
+        var q2=P(r*Math.cos(o[1]),-h,-r*Math.sin(o[1]));text(o[0],q2[0]+o[2],q2[1]+o[3],14,col.muted,'center',true);});
+    }
+    if(showFloor){var sh=P(pos.x,-CEIL,pos.z);ctx.fillStyle=col.line;ctx.beginPath();ctx.ellipse(sh[0],sh[1],14,5,0,0,Math.PI*2);ctx.fill();}
+    var fr=toyFrame(),ta=TOYS[toy].top*1.3,back=[pp[0]+fr.u.x*ta*RV.S,pp[1]-fr.u.y*ta*RV.S];   // top of the toy's back (same level view as the toy)
+    if(!cut){ctx.strokeStyle=col.ink;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(top[0],top[1]);ctx.lineTo(back[0],back[1]);ctx.stroke();}
+    else if(cut.path.length>1){dashed(cut.path.map(function(p){return P(p.x,p.y,p.z);}),col.vel,2,[7,6]);}
+    var front=pos.z>0;
+    // The toy itself is drawn from a level viewpoint (no depth squash, instead of 0.35) around its spot on the circle,
+    // so at D it is exactly head-on (legs lined up, head on the body's axis) and at B exactly from behind.
+    // With the full 20° downward look, a toy flying straight at you (D) or away (B) had its face pushed straight down the screen,
+    // off its banked body, so it looked turned. Its position, the circle, the string and the vectors keep the room's view.
+    var projToy=function(q){return [pp[0]+(q.x-pos.x)*RV.S, pp[1]-(q.y-pos.y)*RV.S, q.z];};
+    if(!front) toy3D(pos,fr.f,fr.u,projToy,1.3);
+    ring(Math.PI,2*Math.PI,col.ink,1.4);
+    if(front) toy3D(pos,fr.f,fr.u,projToy,1.3);
+    if(visible('cRoomVec')?$('cRoomVec').checked:true) vectors3D(pos,pp);
+    if(cut&&cut.landed) text('landed',pp[0],pp[1]+26,13,col.ink,'center',true);
+    if(watch){
+      var tt=watch.done!==undefined?watch.done:watch.t,lap=watch.done!==undefined?10:Math.min(10,Math.floor((phi-watch.startPhi)/(2*Math.PI))+1);
+      ctx.strokeStyle=col.line;ctx.lineWidth=1;
+      ctx.beginPath();if(ctx.roundRect)ctx.roundRect(14,36,190,48,8);else ctx.rect(14,36,190,48);ctx.fillStyle=col.floor;ctx.fill();ctx.stroke();
+      text('⏱ '+tt.toFixed(2)+' s',26,54,20,col.ink,'left',true);
+      text(watch.done!==undefined?'10 circles done':'circle '+lap+' of 10',26,74,12,col.muted,'left');
+    }
+  }
+  // is a control shown in this mode? (hidden controls count as off)
+  function visible(id){var el=$(id),c=el&&el.closest('[data-modes]');return !c||!c.hidden;}
+  function on(id){return visible(id)&&$(id).checked;}
+  function vectors3D(pos,pp){
+    var KF=0.42,KV=0.11,ang=th;     // F_g drawn 0.42 m long in 3D; forces scaled to F_g
+    var tox=function(vx,vy,vz){return [pp[0]+vx*RV.S, pp[1]-vy*RV.S+vz*RV.S*RV.k];};
+    var ux=Math.cos(phi),uz=-Math.sin(phi);   // outward radial
+    if(cut){ if(on('cG')){var e=tox(0,-KF,0);arrow(pp[0],pp[1],e[0],e[1],col.fg,3);}
+             if(on('cV')){var vv=toyVel(),ev=tox(vv.x*KV,vv.y*KV,vv.z*KV);arrow(pp[0],pp[1],ev[0],ev[1],col.vel,3);} return; }
+    if(on('cG')){var e1=tox(0,-KF,0);arrow(pp[0],pp[1],e1[0],e1[1],col.fg,3);}
+    if(on('cT')){var t1=tox(-ux*KF*Math.tan(ang),KF,-uz*KF*Math.tan(ang));arrow(pp[0],pp[1],t1[0],t1[1],col.ft,3);}
+    if(on('cN')){var n1=tox(-ux*KF*Math.tan(ang),0,-uz*KF*Math.tan(ang));arrow(pp[0],pp[1],n1[0],n1[1],col.net,3);}
+    if(on('cA')){var a1=tox(-ux*KF*0.7*Math.tan(ang),0,-uz*KF*0.7*Math.tan(ang));arrow(pp[0],pp[1],a1[0],a1[1],col.acc,3);}   // from the center, along ΣF (drawn on top, 0.7 as long)
+    if(on('cV')){var vv2=toyVel(),e2=tox(vv2.x*KV,0,vv2.z*KV);arrow(pp[0],pp[1],e2[0],e2[1],col.vel,3);}
+  }
+
+  /* ---------- side view: looking along v, from behind the toy ---------- */
+  function drawSide(){
+    var x0=SV.x0;
+    ctx.fillStyle=col.floor;ctx.fillRect(x0,0,W-x0,322);
+    ctx.save();ctx.beginPath();ctx.rect(x0,0,W-x0,322);ctx.clip();
+    text('Side view: from behind the '+TOYS[toy].Name.toLowerCase(),x0+14,20,15,col.ink,'left',true);
+    text('(looking along v)',x0+14,38,12,col.muted,'left');
+    var hx=SV.hx,hy=SV.hy,K=Math.min(185,215/h);   // zoom to fit the cone in the panel (room below for the v label)
+    var ph=cut?cut.phi:phi,ux=Math.cos(ph),uz=-Math.sin(ph),vx=-Math.sin(ph),vz=-Math.cos(ph);
+    var projS=function(q){return [hx+(q.x*ux+q.z*uz)*K, hy-q.y*K, -(q.x*vx+q.z*vz)];};
+    ceiling(hx,hy,70);
+    var cy=hy+h*K,px=hx+r*K;
+    dashed([[hx,hy],[hx,cy+34]],col.muted,1.2,[5,4]);
+    dashed([[hx-r*K,cy],[hx+r*K,cy]],col.muted,1.2,[6,5]);
+    var fr=toyFrame(),pos=toyPos();
+    if(cut){
+      text('string cut: the toy flies straight away from you as it falls',x0+14,306,12,col.muted,'left');
+      toy3D(pos,fr.f,fr.u,projS,0.8);
+      ctx.restore();return;
+    }
+    ctx.strokeStyle=col.ink;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(px,cy);ctx.stroke();   // to the toy's center, so F_T lies along it
+    ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(hx,cy,2.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=col.muted;ctx.lineWidth=1;ctx.beginPath();ctx.arc(hx,hy,34,Math.PI/2-th,Math.PI/2);ctx.stroke();
+    var lab=sideLabels();
+    if(lab.th) text(lab.th,hx+16*Math.sin(th/2)+4,hy+48,12,col.muted,'left',true);
+    if(lab.L) text('L = '+lab.L,(hx+px)/2+12,(hy+cy)/2-4,12,col.ink,'left',true);
+    if(lab.r) text('r = '+lab.r,(hx+px)/2,cy+42,12,col.ink,'center',true);
+    if(lab.h) text('h = '+lab.h,hx-8,(hy+cy)/2,12,col.ink,'right',true);
+    toy3D(pos,fr.f,fr.u,projS,0.8);   // banked: its up axis lies along the string
+    text('center',hx-6,cy+12,11,col.muted,'right');
+    var F=42,tn=Math.tan(th),Xl=X();
+    if(on('cG')){arrow(px,cy,px,cy+F,col.fg,3.5);vlab('F','g'+Xl+'E',px+8,cy+F-4,col.fg,'left');}
+    if(on('cT')){var tx=px-F*tn,ty=cy-F;arrow(px,cy,tx,ty,col.ft,3.5);vlab('F','T'+Xl+'S',tx-6,ty-10,col.ft,'right');}
+    if(on('cN')){arrow(px,cy,px-F*tn,cy,col.net,3.5);vlab('ΣF','',px-F*tn-8,cy,col.net,'right');}   // from the toy's center, like the forces
+    if(on('cA')){arrow(px,cy,px-F*tn*0.7,cy,col.acc,3.5);vlab('a','',px-F*tn*0.7,cy+14,col.acc,'center');}   // from the center, along ΣF
+    if(on('cV')){   // v points into the page, away from you
+      var vX=px+52,vY=cy+4;
+      ctx.strokeStyle=col.vel;ctx.lineWidth=2;ctx.beginPath();ctx.arc(vX,vY,8,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(vX-5,vY-5);ctx.lineTo(vX+5,vY+5);ctx.moveTo(vX+5,vY-5);ctx.lineTo(vX-5,vY+5);ctx.stroke();
+      vlab('v','',vX+12,vY,col.vel,'left');text('into the page',vX-8,vY+20,11,col.vel,'left');
+    }
+    if(on('cVAD')) vad();
+    ctx.restore();
+  }
+  // which numbers the side view may show in this mode
+  function sideLabels(){
+    var cm=function(x){return Math.round(x*100)+' cm';},deg=Math.round(th*180/Math.PI)+'°';
+    if(mode==='practicum') return {};
+    if(mode==='practice'){
+      if(unlocked()) return {L:cm(L),r:cm(r),h:cm(h),th:deg};
+      var gv=prob.giv;
+      return {L:gv.L?gv.L+' cm':'?',r:gv.r?gv.r+' cm':'?',th:gv.th?gv.th+'°':null};
+    }
+    return on('cDim')?{L:cm(L),r:cm(r),h:cm(h),th:deg}:{th:deg};
+  }
+  function vad(){
+    var F=45,tn=Math.tan(th),x0=W-52,y0=78,Xl=X();
+    text('VAD',x0,y0-30,13,col.ink,'right',true);
+    var p1=[x0,y0+F],p2=[x0-F*tn,y0];
+    arrow(x0,y0,p1[0],p1[1],col.fg,3);
+    arrow(p1[0],p1[1],p2[0],p2[1],col.ft,3);
+    arrow(x0,y0,p2[0],p2[1],col.net,3.5);
+    vlab('ΣF','',(x0+p2[0])/2,y0-12,col.net,'center');
+    vlab('F','g'+Xl+'E',x0+4,y0+F/2,col.fg,'left');
+    vlab('F','T'+Xl+'S',(p1[0]+p2[0])/2-8,(p1[1]+p2[1])/2+12,col.ft,'right');
+  }
+
+  /* ---------- top view ---------- */
+  function drawTop(){
+    var x0=SV.x0;
+    ctx.fillStyle=col.floor;ctx.fillRect(x0,326,W-x0,H-326);
+    ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,324);ctx.lineTo(W,324);ctx.moveTo(x0-4,0);ctx.lineTo(x0-4,H);ctx.stroke();
+    text('Top view',x0+14,344,15,col.ink,'left',true);
+    text('(looking down from the ceiling)',x0+14,362,12,col.muted,'left');
+    var cx=TV.cx,cy=TV.cy,K=TV.K;
+    var projT=function(q){return [cx+q.x*K, cy+q.z*K, q.y];};
+    ctx.save();ctx.strokeStyle=col.muted;ctx.lineWidth=1.3;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(cx,cy,r*K,0,Math.PI*2);ctx.stroke();ctx.restore();
+    ctx.fillStyle=col.muted;ctx.fillRect(cx-6,cy-6,12,12);
+    var pos=toyPos(),px=cx+pos.x*K,py=cy+pos.z*K,vel=toyVel();
+    if(cut){
+      if(cut.path.length>1){dashed(cut.path.map(function(p){return [cx+p.x*K,cy+p.z*K];}),col.vel,2,[7,6]);}
+      if(cut.landed){ctx.strokeStyle=col.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-6,py-6);ctx.lineTo(px+6,py+6);ctx.moveTo(px+6,py-6);ctx.lineTo(px-6,py+6);ctx.stroke();text('lands here',px+10,py+14,12,col.ink,'left',true);}
+    } else {
+      ctx.strokeStyle=col.ink;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();
+    }
+    // drawn level here (no bank): seen from above, a 30-50° bank makes the toy look rolled onto its side, and this view is about the circle, v and the center
+    if(!(cut&&cut.landed)){var fr=toyFrame();toy3D(pos,fr.f,{x:0,y:1,z:0},projT,1.5);}
+    if(!cut){
+      var ux=-pos.x/r,uz=-pos.z/r,F=40*Math.tan(th);
+      if(on('cN')){arrow(px,py,px+ux*F,py+uz*F,col.net,3.5);}
+      if(on('cA')){arrow(px,py,px+ux*F*0.7,py+uz*F*0.7,col.acc,3.5);}   // from the center, along ΣF
+    }
+    if(on('cV')&&!(cut&&cut.landed)){var kv=20;arrow(px,py,px+vel.x*kv,py+vel.z*kv,col.vel,3.5);vlab('v','',px+vel.x*kv+(vel.x>0?8:-8),py+vel.z*kv,col.vel,vel.x>0?'left':'right');}
+  }
+
+  function draw(){
+    readColors();
+    ctx.clearRect(0,0,W,H);
+    drawRoom();drawSide();drawTop();
+    readouts();
+  }
+  function readouts(){
+    var deg=((Math.round(phi*180/Math.PI)%360)+360)%360,nm={0:'B: right edge, flying away from you',90:'C: back',180:'D: left edge, flying toward you',270:'A: front'};
+    if(!cut){$('pos').value=deg;$('posOut').textContent=deg+'°';$('posName').textContent=nm[deg]?'('+nm[deg]+')':'';}
+    var hide=$('cHide').checked;
+    $('rR').textContent=(r*100).toFixed(1);$('rH').textContent=(h*100).toFixed(1);
+    $('rTh').textContent=(th*180/Math.PI).toFixed(1)+'°';
+    $('rFg').textContent=(m*g).toFixed(2);$('rFt').textContent=(m*g/Math.cos(th)).toFixed(2);$('rNet').textContent=(m*g*Math.tan(th)).toFixed(2);
+    $('rT').textContent=hide?'?':period().toFixed(3);$('rT10').textContent=hide?'?':(10*period()).toFixed(2);
+  }
+  function caption(){
+    var s;
+    if(mode==='practicum') s='Which view makes the FBD the most useful for solving?';
+    else if(cut&&cut.landed) s='With no string, nothing pulls the toy toward the center: from above it goes straight, and gravity pulls it down to the floor.';
+    else if(cut) s='The string is cut. The toy keeps going in a straight line (seen from above) while it falls.';
+    else if(watch&&watch.done!==undefined) s='10 circles in '+watch.done.toFixed(2)+' s.';
+    else if(watch) s='Timing 10 circles...';
+    else if(mode==='practice') s=prob.solved?'Solved! Fly 10 laps (real time) to check your time.':prob.revealed?'Here is one way to solve it. Fly 10 laps to check the time.':'Solve for the unknowns, then check your answers.';
+    else s='Tension and gravity add to a net force toward the center of the circle.';
+    $('caption').textContent=s;
+  }
+
+  /* ---------- practice problems ---------- */
+  function ri(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+  function f2(x,d){return x.toFixed(d);}
+  function newProblem(){
+    var T=TOYS[toy],mg=ri(T.mass[0],T.mass[1]),mk=mg/1000,Fg=mk*g,type=['A','B','C'][ri(0,2)];
+    var p={type:type,m:mg,giv:{},unk:[],solved:false,revealed:false,sol:[]},Lc,rc,h1,thd,T10;
+    var art=/^[aeiou]/i.test(T.name)?'An':'A';
+    if(type==='A'){        // given L and r: find F_T and the time for 10 circles
+      Lc=ri(80,150);rc=ri(Math.ceil(Lc*0.5),Math.floor(Lc*0.85));h1=Math.sqrt(Lc*Lc-rc*rc)/100;
+      var FT=Fg*(Lc/100)/h1,SF=Fg*(rc/100)/h1,vA=Math.sqrt(SF*(rc/100)/mk),TA=2*Math.PI*(rc/100)/vA;
+      p.giv={L:Lc,r:rc};p.geom=[Lc/100,Math.asin(rc/Lc)];
+      p.text=art+' '+T.name+' of mass '+mg+' g hangs on a string of length <i>L</i> = '+Lc+' cm. It flies in a horizontal circle of radius <i>r</i> = '+rc+' cm. Find the tension in the string and the time for 10 circles.';
+      p.unk=[{lab:'Tension <i>F</i><sub>T'+T.X+'S</sub>',u:'N',val:FT},{lab:'Time for 10 circles',u:'s',val:10*TA}];
+      p.sol=['<i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = ('+f2(mk,3)+' kg)(10 N/kg) = '+f2(Fg,2)+' N',
+        '<i>h</i> = √(<i>L</i>² − <i>r</i>²) = √('+Lc+'² − '+rc+'²) = '+f2(h1*100,1)+' cm',
+        'Similar triangles: <i>F</i><sub>T</sub>/<i>F</i><sub>g</sub> = <i>L</i>/<i>h</i> → <i>F</i><sub>T</sub> = '+f2(FT,2)+' N',
+        'Σ<i>F</i>/<i>F</i><sub>g</sub> = <i>r</i>/<i>h</i> → Σ<i>F</i> = '+f2(SF,2)+' N',
+        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> → <i>v</i> = √(Σ<i>F r</i>/<i>m</i>) = '+f2(vA,2)+' m/s',
+        '<i>T</i> = 2π<i>r</i>/<i>v</i> = '+f2(TA,3)+' s, so 10 circles take '+f2(10*TA,2)+' s'];
+    } else if(type==='B'){ // given L and θ: find v and ΣF
+      Lc=ri(80,150);thd=ri(30,60);var tr=thd*Math.PI/180,rB=Lc/100*Math.sin(tr),SFb=Fg*Math.tan(tr),vB=Math.sqrt(SFb*rB/mk);
+      p.giv={L:Lc,th:thd};p.geom=[Lc/100,tr];
+      p.text=art+' '+T.name+' of mass '+mg+' g hangs on a string of length <i>L</i> = '+Lc+' cm. As it flies in a horizontal circle, the string makes an angle of '+thd+'° with the vertical. Find the net force on the toy and its speed.';
+      p.unk=[{lab:'Net force Σ<i>F</i>',u:'N',val:SFb},{lab:'Speed <i>v</i>',u:'m/s',val:vB}];
+      p.sol=['<i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = ('+f2(mk,3)+' kg)(10 N/kg) = '+f2(Fg,2)+' N',
+        'In the VAD, tan '+thd+'° = opposite/adjacent = Σ<i>F</i>/<i>F</i><sub>g</sub> → Σ<i>F</i> = '+f2(SFb,2)+' N',
+        '<i>r</i> = <i>L</i> sin '+thd+'° = '+f2(rB*100,1)+' cm',
+        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> → <i>v</i> = √(Σ<i>F r</i>/<i>m</i>) = '+f2(vB,2)+' m/s'];
+    } else {               // given r and the time for 10 circles: find L and F_T
+      rc=ri(50,110);var Lg=rc/Math.sin(ri(35,58)*Math.PI/180)/100,hg=Math.sqrt(Lg*Lg-(rc/100)*(rc/100));
+      T10=Math.round(10*2*Math.PI*Math.sqrt(hg/g)*100)/100;
+      var TC=T10/10,vC=2*Math.PI*(rc/100)/TC,SFc=mk*vC*vC/(rc/100),tc=Math.atan(SFc/Fg),LC=(rc/100)/Math.sin(tc),FTc=Fg/Math.cos(tc);
+      p.giv={r:rc,T10:T10};p.geom=[LC,tc];
+      p.text=art+' '+T.name+' of mass '+mg+' g flies on a string in a horizontal circle of radius <i>r</i> = '+rc+' cm. It takes '+f2(T10,2)+' s to fly 10 circles. Find the length of the string and the tension in it.';
+      p.unk=[{lab:'String length <i>L</i>',u:'cm',val:LC*100},{lab:'Tension <i>F</i><sub>T'+T.X+'S</sub>',u:'N',val:FTc}];
+      p.sol=['<i>T</i> = '+f2(T10,2)+' s ÷ 10 = '+f2(TC,3)+' s; <i>v</i> = 2π<i>r</i>/<i>T</i> = '+f2(vC,2)+' m/s',
+        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> = '+f2(SFc,2)+' N; <i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = '+f2(Fg,2)+' N',
+        'In the VAD, tan θ = Σ<i>F</i>/<i>F</i><sub>g</sub> → θ = '+f2(tc*180/Math.PI,1)+'°',
+        '<i>L</i> = <i>r</i>/sin θ = '+f2(LC*100,1)+' cm',
+        'cos θ = <i>F</i><sub>g</sub>/<i>F</i><sub>T</sub> → <i>F</i><sub>T</sub> = '+f2(FTc,2)+' N'];
+    }
+    prob=p;m=mk;setGeom(p.geom[0],p.geom[1]);
+    phi=0;cut=null;watch=null;running=false;
+    $('probText').innerHTML=p.text;
+    $('answers').innerHTML=p.unk.map(function(q,i){return '<div class="ans"><label for="ans'+i+'">'+q.lab+'</label><input id="ans'+i+'" inputmode="decimal" autocomplete="off"><span>'+q.u+'</span><span class="mk" id="mk'+i+'"></span></div>';}).join('');
+    $('solution').hidden=true;$('solution').innerHTML='';
+    ['cT','cG','cN','cA','cVAD','cPlane'].forEach(function(id){$(id).checked=false;});
+    applyMode();draw();sync();
+  }
+  function checkAnswers(){
+    var all=true;
+    prob.unk.forEach(function(q,i){
+      var x=parseFloat(($('ans'+i).value||'').replace(',','.')),ok=isFinite(x)&&Math.abs(x-q.val)<=0.02*Math.abs(q.val);
+      var mk=$('mk'+i);mk.textContent=$('ans'+i).value===''?'':(ok?'✓':'✗');mk.className='mk '+(ok?'ok':'no');
+      if(!ok) all=false;
+    });
+    if(all&&!prob.solved){prob.solved=true;unlockVectors();}
+    applyMode();draw();sync();
+  }
+  function showSolution(){
+    prob.revealed=true;
+    $('solution').innerHTML=prob.sol.map(function(s){return '<div>'+s+'</div>';}).join('')+'<div><b>'+prob.unk.map(function(q){return q.lab.replace(/<[^>]+>/g,'')+' = '+f2(q.val,q.u==='cm'?1:2)+' '+q.u;}).join('; ')+'</b></div>';
+    $('solution').hidden=false;unlockVectors();applyMode();draw();sync();
+  }
+  function unlockVectors(){$('cT').checked=true;$('cG').checked=true;}
+
+  /* ---------- modes ---------- */
+  function applyMode(){
+    var tags=[mode];if(unlocked()) tags.push('solved');
+    document.querySelectorAll('[data-modes]').forEach(function(el){
+      var want=el.dataset.modes.split(' ');el.hidden=!want.some(function(t){return tags.indexOf(t)>=0;});
+    });
+    $('modeName').textContent=mode?': '+MODES[mode]:'';
+    document.title='Flying Pig'+(mode?': '+MODES[mode]:'');
+    $('toyWord').textContent=TOYS[toy].Name;
+    document.querySelectorAll('[data-toy]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.toy===toy));});
+    document.querySelectorAll('.fname').forEach(function(el){el.innerHTML='<i>F</i><sub>'+el.dataset.t+X()+(el.dataset.t==='g'?'E':'S')+'</sub>';});
+  }
+  function enterMode(md){
+    mode=md;$('menu').hidden=true;
+    try{history.replaceState(null,'','?mode='+md);}catch(e){}
+    running=false;cut=null;watch=null;phi=0;
+    RV.S=140;
+    if(md==='practicum'){toy='pig';m=0.127;setGeom(2.0,30*Math.PI/180);
+      RV.S=Math.min(255/(r+0.35),470/(h+0.35*r+0.3));   // zoom the room view so the long string fills its height (and the pig's wings still fit across)
+     ['cT','cG','cN','cA','cVAD','cPlane','cDim'].forEach(function(id){$(id).checked=false;});}
+    else if(md==='sandbox'){unlockVectors();m=+$('mass').value/1000;L=+$('len').value/100;v=Math.min(+$('spd').value,vmax());solve();}
+    else newProblem();
+    applyMode();draw();sync();fit();
+  }
+  function showMenu(){running=false;$('menu').hidden=false;var c=document.querySelector('.card');if(c)c.focus();}
+
+  /* ---------- loop & UI ---------- */
+  function timeScale(){return realTime()?1:period()/SLOW_LAP;}   // not real time: every lap takes SLOW_LAP s on screen
+  function frame(ts){
+    if(!running) return;
+    var dt=Math.min(0.05,(ts-last)/1000);last=ts;
+    step(dt*timeScale()*($('cSlow').checked?0.25:1));draw();sync();
+    if(running) requestAnimationFrame(frame);
+  }
+  function start(){if(!running){running=true;last=performance.now();requestAnimationFrame(frame);}sync();}
+  function play(){
+    if(cut&&cut.landed){reset();}
+    if(running){running=false;sync();return;}
+    if(watch&&watch.done!==undefined) watch=null;
+    start();
+  }
+  function reset(){running=false;cut=null;watch=null;phi=0;draw();sync();}
+  function tenLaps(){if(!visible('laps'))return;cut=null;phi=0;watch={t:0,startPhi:0};start();}
+  function cutString(){
+    if(cut||mode!=='sandbox') return;
+    var p=toyPos(),q=toyVel();
+    cut={x:p.x,y:p.y,z:p.z,vx:q.x,vy:0,vz:q.z,t:0,landed:false,phi:phi,path:[{x:p.x,y:p.y,z:p.z}]};
+    watch=null;start();
+  }
+  function sync(){
+    $('play').textContent=running?'Pause':(cut&&cut.landed?'Fly again':'Play');
+    $('cut').disabled=!!cut;
+    caption();
+  }
+  function setL(cm){
+    L=cm/100;$('len').value=cm;$('lenOut').textContent=cm;
+    var vm=vmax();$('spd').max=vm.toFixed(2);if(v>vm) v=Math.floor(vm*100)/100;
+    $('spd').value=v;$('spdOut').textContent=v.toFixed(2);
+    solve();draw();
+  }
+  function setV(x){v=Math.min(x,vmax());$('spd').value=v;$('spdOut').textContent=v.toFixed(2);solve();if(watch){watch=null;}draw();sync();}
+  function setPos(deg){cut=null;watch=null;running=false;phi=deg*Math.PI/180;draw();sync();}
+  function setToy(t){
+    toy=t;
+    if(mode==='practice') newProblem(); else {applyMode();draw();}
+  }
+  function fit(){
+    var rc=wrap.getBoundingClientRect();
+    var availW=rc.width,availH=window.innerWidth<=820?Infinity:rc.height;
+    var s=Math.min(availW/W,availH/H);
+    if(!isFinite(s)||s<=0) s=1;
+    var dpr=window.devicePixelRatio||1;
+    cv.style.width=Math.floor(W*s)+'px';cv.style.height=Math.floor(H*s)+'px';
+    cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);
+    ctx.setTransform(s*dpr,0,0,s*dpr,0,0);
+    draw();
+  }
+
+  document.querySelectorAll('.card').forEach(function(c){c.addEventListener('click',function(){enterMode(c.dataset.mode);});});
+  $('changeMode').addEventListener('click',showMenu);
+  $('pos').addEventListener('input',function(e){setPos(+e.target.value);});
+  document.querySelectorAll('[data-p]').forEach(function(b){b.addEventListener('click',function(){setPos(+b.dataset.p);});});
+  document.querySelectorAll('[data-toy]').forEach(function(b){b.addEventListener('click',function(){setToy(b.dataset.toy);});});
+  $('check').addEventListener('click',checkAnswers);
+  $('showSol').addEventListener('click',showSolution);
+  $('newProb').addEventListener('click',newProblem);
+  $('answers').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();checkAnswers();}});
+  $('play').addEventListener('click',play);
+  $('reset').addEventListener('click',reset);
+  $('laps').addEventListener('click',tenLaps);
+  $('cut').addEventListener('click',cutString);
+  $('len').addEventListener('input',function(e){if(cut) reset();watch=null;setL(+e.target.value);sync();});
+  $('spd').addEventListener('input',function(e){if(cut) reset();setV(+e.target.value);});
+  $('mass').addEventListener('input',function(e){m=+e.target.value/1000;$('massOut').textContent=e.target.value;draw();});
+  ['cV','cT','cG','cN','cA','cVAD','cRoomVec','cPlane','cDim','cHide','cABCD'].forEach(function(id){$(id).addEventListener('change',draw);});
+  document.addEventListener('keydown',function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if(!$('menu').hidden) return;
+    if(e.target.tagName==='INPUT'&&(e.target.type==='range'||e.target.type!=='checkbox')) return;
+    var k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();play();}
+    else if(k==='r'){reset();}
+    else if(k==='l'){tenLaps();}
+    else if(k==='c'){cutString();}
+  });
+  window.addEventListener('resize',fit);
+  if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){draw();});
+  new MutationObserver(function(){draw();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+  // start: ?mode=practicum|sandbox|practice opens that mode (?practicum still works); otherwise show the start screen
+  var qs=location.search,want=(qs.match(/[?&]mode=(\w+)/)||[])[1];
+  if(!want&&(/[?&]practicum\b/.test(qs)||location.hash==='#practicum')) want='practicum';
+  setL(110);
+  if(want&&MODES[want]) enterMode(want);
+  else {mode='sandbox';applyMode();fit();mode=null;applyMode();showMenu();}
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>
