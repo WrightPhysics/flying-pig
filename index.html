@@ -209,6 +209,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="label">Show</div>
       <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cRoomVec" checked>Vectors in the room view</label>
       <label class="chk" data-modes="sandbox solved"><input type="checkbox" id="cPlane">The useful plane (room view)</label>
+      <label class="chk" data-modes="sandbox"><input type="checkbox" id="cTop">Top view (makes the side view smaller)</label>
       <label class="chk"><input type="checkbox" id="cABCD" checked>Label positions A–D (room view)</label>
       <label class="chk" data-modes="sandbox"><input type="checkbox" id="cDim">Label <i>L</i>, <i>r</i>, <i>h</i> (side view)</label>
       <label class="chk"><input type="checkbox" id="cSlow">Slow motion</label>
@@ -487,13 +488,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   /* ---------- side view: looking along v, from behind the toy ---------- */
   function drawSide(){
-    var x0=SV.x0;
-    ctx.fillStyle=col.floor;ctx.fillRect(x0,0,W-x0,322);
-    ctx.save();ctx.beginPath();ctx.rect(x0,0,W-x0,322);ctx.clip();
+    var x0=SV.x0,SH=topShown()?322:H,big=SH>322;   // without the top view (sandbox default) the side view gets the whole right column
+    ctx.fillStyle=col.floor;ctx.fillRect(x0,0,W-x0,SH);
+    ctx.save();ctx.beginPath();ctx.rect(x0,0,W-x0,SH);ctx.clip();
     if(mode==='practicum') text('Side view',x0+14,20,15,col.ink,'left',true);   // no 'from behind / along v' here: that is what students are deciding
     else{text('Side view: from behind the '+TOYS[toy].Name.toLowerCase(),x0+14,20,15,col.ink,'left',true);
     text('(looking along v)',x0+14,38,12,col.muted,'left');}
-    var hx=SV.hx,hy=SV.hy,K=Math.min(185,190/h,290/(r+0.2));   // zoom to fit the cone in the panel (room below for the v label, and the right edge for wide circles)
+    var hx=SV.hx,K=Math.min(big?300:185,(SH-132)/h,290/(r+0.2)),hy=big?Math.max(SV.hy,(SH-h*K-90)/2+20):SV.hy;   // full height: centre the cone vertically   // zoom to fit the cone in the panel (room below for the v label, and the right edge for wide circles)
     var ph=cut?cut.phi:phi,ux=Math.cos(ph),uz=-Math.sin(ph),vx=-Math.sin(ph),vz=-Math.cos(ph);
     var projS=function(q){return [hx+(q.x*ux+q.z*uz)*K, hy-q.y*K, -(q.x*vx+q.z*vz)];};
     ceiling(hx,hy,70);
@@ -502,7 +503,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     dashed([[hx-r*K,cy],[hx+r*K,cy]],col.muted,1.2,[6,5]);
     var fr=toyFrame(),pos=toyPos();
     if(cut){
-      text('string cut: the toy flies straight away from you as it falls',x0+14,306,12,col.muted,'left');
+      text('string cut: the toy flies straight away from you as it falls',x0+14,SH-16,12,col.muted,'left');
       toy3D(pos,fr.f,fr.u,projS,0.8);
       ctx.restore();return;
     }
@@ -516,7 +517,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     if(lab.h) text('h = '+lab.h,hx-8,(hy+cy)/2,12,col.ink,'right',true);
     toy3D(pos,fr.f,fr.u,projS,0.8);   // banked: its up axis lies along the string
     text('center',hx-6,cy+12,11,col.muted,'right');
-    var F=42,tn=Math.tan(th),Xl=X();
+    var F=big?56:42,tn=Math.tan(th),Xl=X();
     if(on('cG')){arrow(px,cy,px,cy+F,col.fg,3.5);vlab('F','g'+Xl+'E',px+8,cy+F-4,col.fg,'left');}
     if(on('cT')){var tx=px-F*tn,ty=cy-F;arrow(px,cy,tx,ty,col.ft,3.5);vlab('F','T'+Xl+'S',tx-6,ty-10,col.ft,'right');}
     if(on('cN')){arrow(px,cy,px-F*tn,cy,col.net,3.5);vlab('ΣF','',px-F*tn-8,cy,col.net,'right');}   // from the toy's center, like the forces
@@ -542,7 +543,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     return on('cDim')?{L:cm(L),r:cm(r),h:cm(h),th:deg}:{th:deg};
   }
   function vad(){
-    var tn=Math.tan(th),F=Math.min(45,75/tn),x0=W-52,y0=78,Xl=X();   // smaller at wide angles so it stays clear of the string
+    var big=!topShown(),tn=Math.tan(th),F=Math.min(big?60:45,(big?100:75)/tn),x0=W-52,y0=78,Xl=X();   // smaller at wide angles so it stays clear of the string
     text('VAD',x0,y0-30,13,col.ink,'right',true);
     // F_T first, then F_g tip to tail: the same right triangle as L, h and r (as in the practicum's sample solution)
     var s0=[x0,y0+F],p1=[x0-F*tn,y0],p2=[x0-F*tn,y0+F];
@@ -555,8 +556,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
 
   /* ---------- top view ---------- */
+  function topShown(){return mode!=='sandbox'||$('cTop').checked;}
   function drawTop(){
     var x0=SV.x0;
+    if(!topShown()){ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0-4,0);ctx.lineTo(x0-4,H);ctx.stroke();return;}
     ctx.fillStyle=col.floor;ctx.fillRect(x0,326,W-x0,H-326);
     ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,324);ctx.lineTo(W,324);ctx.moveTo(x0-4,0);ctx.lineTo(x0-4,H);ctx.stroke();
     text('Top view',x0+14,344,15,col.ink,'left',true);
@@ -789,7 +792,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   $('len').addEventListener('input',function(e){if(cut) reset();watch=null;setL(+e.target.value);sync();});
   $('spd').addEventListener('input',function(e){if(cut) reset();setV(+e.target.value);});
   $('mass').addEventListener('input',function(e){m=+e.target.value/1000;$('massOut').textContent=e.target.value;draw();});
-  ['cV','cT','cG','cN','cA','cVAD','cRoomVec','cPlane','cDim','cHide','cABCD'].forEach(function(id){$(id).addEventListener('change',draw);});
+  ['cV','cT','cG','cN','cA','cVAD','cRoomVec','cPlane','cDim','cHide','cABCD','cTop'].forEach(function(id){$(id).addEventListener('change',draw);});
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
     if(!$('menu').hidden) return;
