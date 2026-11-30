@@ -28,11 +28,11 @@ The page opens on a start screen with three cards (in this order): **Practicum**
 
 - **Practicum**: nothing may give the answer away, so the side view is titled just "Side view" here (not "from behind the pig / looking along v"); the hint says to use the slider or A–D buttons (the canvas cannot be dragged). The pig only; one fixed, generic set-up (L = 2.0 m, θ = 30°, not the classroom pig's), with the room view zoomed to fit (RV.S = min(255/(r+0.35), 470/(h+0.35r+0.3)) px/m, about 189) and no floor or shadow; no sliders, number tiles, angle number, L/r/h labels, VAD, force arrows (only v), useful-plane shading, Fly 10 laps or Cut the string. Not real time: every lap takes `SLOW_LAP` = 6 s on screen, and the room view says so. A student can still pick another mode from the start screen.
 - **Sandbox**: everything (L/speed/mass sliders, a toy picker, tiles, all vectors, VAD, labels, Fly 10 laps, Cut the string), in real time.
-- **Practice**: pick a toy (pig P, airplane A, bat B, space shuttle U; these letters go in the force names, e.g. F_TAS, F_gBE). "New problem" draws one of three types with random values (mass from the toy's range, g = 10 N/kg):
+- **Practice**: no toy picker; every "New problem" picks a different toy at random (pig P, airplane A, bat B, space shuttle U; these letters go in the force names, e.g. F_TAS, F_gBE) and one of three types with random values (mass from the toy's range, g = 10 N/kg):
   - A: m, L, r given; find F_T and the time for 10 circles.
   - B: m, L, θ given; find ΣF and v.
   - C: m, r and the time for 10 circles given; find L and F_T (the set-up is rebuilt from the rounded time so the givens agree).
-  Worked solutions follow the handout: ΣF = ma with a = v²/r, similar triangles (ΣF/F_g = r/h, F_T/F_g = L/h), solved with variables first, then numbers. Answers count within 2%. The side view shows only the givens (unknowns as "?"), the animation is not real time, and only v is shown until the problem is solved or "Show solution" is used; then real time, all vectors, all labels and Fly 10 laps unlock so students can check their time.
+  Worked solutions follow the handout: ΣF = ma with a = v²/r, similar triangles (ΣF/F_g = r/h, F_T/F_g = L/h), solved with variables first, then numbers. Answers count within 2%. The side view shows only the givens (unknowns as "?"), the animation is not real time, and only v is shown until the problem is solved or "Show solution" is used; then real time, all vectors, all labels and Fly 10 laps unlock. The header message after solving (or Show solution) depends on the type (`NEXT`): A compare the stopwatch with their 10-circle time, B turn on ΣF and the VAD, C the side view now shows L and the stopwatch should match the given time.
 
 ## Views (canvas 1100 x 640)
 

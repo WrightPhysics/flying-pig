@@ -116,9 +116,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <h2>Flying Pig</h2>
     <p>A toy on a string flies in a horizontal circle. How do you want to work?</p>
     <div class="cards">
-      <button class="card" data-mode="practicum"><b>Practicum</b><span>For the practicum &ldquo;Oh no, our clock, it&rsquo;s broken!&rdquo; Watch the flying pig from three views and decide which view makes the FBD the most useful for solving. No numbers or answers.</span><small>Not in real time</small></button>
-      <button class="card" data-mode="sandbox"><b>Sandbox</b><span>Change the string length, speed and mass, and see every force, the VAD and the time for 10 circles. Cut the string to see what happens.</span><small>Everything is shown</small></button>
-      <button class="card" data-mode="practice"><b>Practice</b><span>Get a problem about a flying toy (a pig, an airplane, a bat or a space shuttle) with some data given. Solve for the unknowns and check your answers.</span><small>Then fly 10 laps to check your time</small></button>
+      <button class="card" data-mode="practicum"><b>Practicum</b><span>For the practicum &ldquo;Oh no, our clock, it&rsquo;s broken!&rdquo; Watch the flying pig from three views and decide which view makes the FBD the most useful for solving. No numbers or answers. Just observe.</span><small>Not in real time</small></button>
+      <button class="card" data-mode="sandbox"><b>Sandbox</b><span>Change the speed and mass of the toy, the string length, and see every force, the VAD and the time for 10 circles. You can even cut the string to see what happens. Good for exploring the central net force particle model a little more.</span><small>Everything is shown</small></button>
+      <button class="card" data-mode="practice"><b>Practice</b><span>Get a new problem about a flying toy (a pig, an airplane, a bat or a space shuttle) with some data given. Solve for the unknowns and check your answers.</span><small>A random toy each time</small></button>
     </div>
   </div>
 </div>
@@ -136,10 +136,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <aside class="rail">
     <!-- practice: the problem -->
     <div class="group" data-modes="practice">
-      <div class="label">Toy</div>
-      <div class="seg" id="toyPick" role="group" aria-label="Toy">
-        <button data-toy="pig">Pig</button><button data-toy="plane">Plane</button><button data-toy="bat">Bat</button><button data-toy="shuttle">Shuttle</button>
-      </div>
       <div class="prob" id="probText"></div>
       <div id="answers" class="group"></div>
       <div class="row">
@@ -214,7 +210,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <label class="chk" data-modes="sandbox"><input type="checkbox" id="cDim">Label <i>L</i>, <i>r</i>, <i>h</i> (side view)</label>
       <label class="chk"><input type="checkbox" id="cSlow">Slow motion</label>
       <div class="hint" data-modes="practicum">Use the slider or the A&ndash;D buttons to move the pig, or press Play, and compare the three views. Which view makes the FBD the most useful for solving? The animation is not in real time. Key: Space play/pause.</div>
-      <div class="hint" data-modes="practice">Use g = 10 N/kg. Answers within 2% count. Until you solve it, the animation is not in real time; after that, Fly 10 laps runs in real time so you can check your time.</div>
+      <div class="hint" data-modes="practice">Use g = 10 N/kg. Answers within 2% count. Until you solve it, the animation is not in real time; after that, it runs in real time and every vector unlocks.</div>
       <div class="hint" data-modes="sandbox">The toy's motor sets its speed; the string swings out until gravity and tension add to the net force needed for that circle. g = 10 N/kg. Keys: Space play/pause, R reset, L 10 laps, C cut the string.</div>
     </div>
   </aside>
@@ -600,6 +596,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     $('rFg').textContent=(m*g).toFixed(2);$('rFt').textContent=(m*g/Math.cos(th)).toFixed(2);$('rNet').textContent=(m*g*Math.tan(th)).toFixed(2);
     $('rT').textContent=hide?'?':period().toFixed(3);$('rT10').textContent=hide?'?':(10*period()).toFixed(2);
   }
+  var NEXT={   // after a practice problem is solved or shown: what to look at next, for each problem type
+    A:'Fly 10 laps (real time) and compare the stopwatch with your time for 10 circles.',
+    B:'Turn on Net force and the VAD to see ΣF, and watch it fly at that speed in real time.',
+    C:'The side view now shows L. Fly 10 laps (real time) and the stopwatch should match the time in the problem.'};
   function caption(){
     var s;
     if(mode==='practicum') s='Which view makes the FBD the most useful for solving?';
@@ -607,7 +607,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     else if(cut) s='The string is cut. The toy keeps going in a straight line (seen from above) while it falls.';
     else if(watch&&watch.done!==undefined) s='10 circles in '+watch.done.toFixed(2)+' s.';
     else if(watch) s='Timing 10 circles...';
-    else if(mode==='practice') s=prob.solved?'Solved! Fly 10 laps (real time) to check your time.':prob.revealed?'Here is one way to solve it. Fly 10 laps to check the time.':'Solve for the unknowns, then check your answers.';
+    else if(mode==='practice') s=prob.solved?'Solved! '+NEXT[prob.type]:prob.revealed?'Here is one way to solve it. '+NEXT[prob.type]:'Solve for the unknowns, then check your answers.';
     else s='Tension and gravity add to a net force toward the center of the circle.';
     $('caption').textContent=s;
   }
@@ -616,6 +616,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   function ri(a,b){return a+Math.floor(Math.random()*(b-a+1));}
   function f2(x,d){return x.toFixed(d);}
   function newProblem(){
+    var ks=Object.keys(TOYS).filter(function(k){return k!==toy;});toy=ks[ri(0,ks.length-1)];   // a different toy each time
     var T=TOYS[toy],mg=ri(T.mass[0],T.mass[1]),mk=mg/1000,Fg=mk*g,type=['A','B','C'][ri(0,2)];
     var p={type:type,m:mg,giv:{},unk:[],solved:false,revealed:false,sol:[]},Lc,rc,h1,thd,T10;
     var art=/^[aeiou]/i.test(T.name)?'An':'A';
