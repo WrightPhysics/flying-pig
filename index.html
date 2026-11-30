@@ -6,6 +6,8 @@
 <title>Flying Pig</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
+<!-- digits only (text=0-9): Atkinson Hyperlegible's slashed zero made "40" read as "49" at canvas sizes -->
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,700;1,700&text=0123456789&display=swap" rel="stylesheet">
 <style>
 /* Layout: a start screen with three modes; then three views share one canvas on the left (room in perspective, side view along v, top view) and a control rail sits on the right (stacked below on small screens). */
 :root{
@@ -28,7 +30,7 @@
   --wing:#ffffff;
   --room:#eef1f7;
   --plane:#7ea2dc;
-  --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font: "Source Sans 3", "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark){
@@ -114,7 +116,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <h2>Flying Pig</h2>
     <p>A toy on a string flies in a horizontal circle. How do you want to work?</p>
     <div class="cards">
-      <button class="card" data-mode="practicum"><b>Practicum</b><span>For the 6.9 practicum. Watch the flying pig from three views and decide which one makes the FBD easy to draw. No numbers or answers.</span><small>Not in real time</small></button>
+      <button class="card" data-mode="practicum"><b>Practicum</b><span>For the practicum &ldquo;Oh no, our clock, it&rsquo;s broken!&rdquo; Watch the flying pig from three views and decide which view makes the FBD the most useful for solving. No numbers or answers.</span><small>Not in real time</small></button>
       <button class="card" data-mode="sandbox"><b>Sandbox</b><span>Change the string length, speed and mass, and see every force, the VAD and the time for 10 circles. Cut the string to see what happens.</span><small>Everything is shown</small></button>
       <button class="card" data-mode="practice"><b>Practice</b><span>Get a problem about a flying toy (a pig, an airplane, a bat or a space shuttle) with some data given. Solve for the unknowns and check your answers.</span><small>Then fly 10 laps to check your time</small></button>
     </div>
@@ -174,7 +176,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <button data-toy="pig">Pig</button><button data-toy="plane">Plane</button><button data-toy="bat">Bat</button><button data-toy="shuttle">Shuttle</button>
       </div>
       <label for="len">String length <i>L</i>: <b id="lenOut">110</b> cm</label>
-      <input type="range" id="len" min="50" max="160" step="1" value="110">
+      <input type="range" id="len" min="50" max="250" step="1" value="110">
       <label for="spd">Toy's speed: <b id="spdOut">3.09</b> m/s</label>
       <input type="range" id="spd" min="0.5" max="5.5" step="0.01" value="3.09">
       <label for="mass">Mass: <b id="massOut">127</b> g</label>
@@ -210,7 +212,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <label class="chk"><input type="checkbox" id="cABCD" checked>Label positions A–D (room view)</label>
       <label class="chk" data-modes="sandbox"><input type="checkbox" id="cDim">Label <i>L</i>, <i>r</i>, <i>h</i> (side view)</label>
       <label class="chk"><input type="checkbox" id="cSlow">Slow motion</label>
-      <div class="hint" data-modes="practicum">Drag the pig, or press Play, and compare the three views. Where would you stand to draw a useful FBD? The animation is not in real time. Key: Space play/pause.</div>
+      <div class="hint" data-modes="practicum">Use the slider or the A&ndash;D buttons to move the pig, or press Play, and compare the three views. Which view makes the FBD the most useful for solving? The animation is not in real time. Key: Space play/pause.</div>
       <div class="hint" data-modes="practice">Use g = 10 N/kg. Answers within 2% count. Until you solve it, the animation is not in real time; after that, Fly 10 laps runs in real time so you can check your time.</div>
       <div class="hint" data-modes="sandbox">The toy's motor sets its speed; the string swings out until gravity and tension add to the net force needed for that circle. g = 10 N/kg. Keys: Space play/pause, R reset, L 10 laps, C cut the string.</div>
     </div>
@@ -226,7 +228,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
      h = L cosθ, F_T = m g / cosθ, ΣF = m g tanθ, period T = 2πr/v = 2π√(h/g) (no m).
      3D coords: X right, Y up (0 at the hanger), Z toward the viewer. The toy goes counterclockwise seen from above:
      X = r cosφ, Z = -r sinφ (at φ = 0 it is at the right edge, flying away from the viewer). */
-  var g=10,CEIL=2.4,MAXTH=70*Math.PI/180,SLOW_LAP=6;   // SLOW_LAP: seconds per lap on screen when not in real time
+  var g=10,CEIL=2.7,MAXTH=70*Math.PI/180,SLOW_LAP=6;   // SLOW_LAP: seconds per lap on screen when not in real time
   var MODES={practicum:'Practicum',sandbox:'Sandbox',practice:'Practice'};
   var TOYS={
     pig:{name:'flying pig',Name:'Pig',X:'P',mass:[100,150],top:0.085},
@@ -250,6 +252,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     var lo=1e-5,hi=MAXTH;
     for(var i=0;i<80;i++){var mid=(lo+hi)/2,s=Math.sin(mid),f=g*L*s*s/Math.cos(mid)-v*v;if(f>0)hi=mid;else lo=mid;}
     th=(lo+hi)/2;r=L*Math.sin(th);h=L*Math.cos(th);
+    if(typeof mode!=='undefined'&&mode!=='practicum') RV.S=Math.min(140,230/(r+0.25),560/(CEIL+0.35*r+0.15));   // room view zooms out for long strings so the circle and floor still fit
   }
   function setGeom(Lm,thRad){L=Lm;v=Math.sqrt(g*L*Math.sin(thRad)*Math.sin(thRad)/Math.cos(thRad));solve();}
   function vmax(){var s=Math.sin(MAXTH);return Math.sqrt(g*L*s*s/Math.cos(MAXTH));}
@@ -487,9 +490,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     var x0=SV.x0;
     ctx.fillStyle=col.floor;ctx.fillRect(x0,0,W-x0,322);
     ctx.save();ctx.beginPath();ctx.rect(x0,0,W-x0,322);ctx.clip();
-    text('Side view: from behind the '+TOYS[toy].Name.toLowerCase(),x0+14,20,15,col.ink,'left',true);
-    text('(looking along v)',x0+14,38,12,col.muted,'left');
-    var hx=SV.hx,hy=SV.hy,K=Math.min(185,215/h);   // zoom to fit the cone in the panel (room below for the v label)
+    if(mode==='practicum') text('Side view',x0+14,20,15,col.ink,'left',true);   // no 'from behind / along v' here: that is what students are deciding
+    else{text('Side view: from behind the '+TOYS[toy].Name.toLowerCase(),x0+14,20,15,col.ink,'left',true);
+    text('(looking along v)',x0+14,38,12,col.muted,'left');}
+    var hx=SV.hx,hy=SV.hy,K=Math.min(185,190/h,290/(r+0.2));   // zoom to fit the cone in the panel (room below for the v label, and the right edge for wide circles)
     var ph=cut?cut.phi:phi,ux=Math.cos(ph),uz=-Math.sin(ph),vx=-Math.sin(ph),vz=-Math.cos(ph);
     var projS=function(q){return [hx+(q.x*ux+q.z*uz)*K, hy-q.y*K, -(q.x*vx+q.z*vz)];};
     ceiling(hx,hy,70);
@@ -538,15 +542,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     return on('cDim')?{L:cm(L),r:cm(r),h:cm(h),th:deg}:{th:deg};
   }
   function vad(){
-    var F=45,tn=Math.tan(th),x0=W-52,y0=78,Xl=X();
+    var tn=Math.tan(th),F=Math.min(45,75/tn),x0=W-52,y0=78,Xl=X();   // smaller at wide angles so it stays clear of the string
     text('VAD',x0,y0-30,13,col.ink,'right',true);
-    var p1=[x0,y0+F],p2=[x0-F*tn,y0];
-    arrow(x0,y0,p1[0],p1[1],col.fg,3);
-    arrow(p1[0],p1[1],p2[0],p2[1],col.ft,3);
-    arrow(x0,y0,p2[0],p2[1],col.net,3.5);
-    vlab('ΣF','',(x0+p2[0])/2,y0-12,col.net,'center');
-    vlab('F','g'+Xl+'E',x0+4,y0+F/2,col.fg,'left');
-    vlab('F','T'+Xl+'S',(p1[0]+p2[0])/2-8,(p1[1]+p2[1])/2+12,col.ft,'right');
+    // F_T first, then F_g tip to tail: the same right triangle as L, h and r (as in the practicum's sample solution)
+    var s0=[x0,y0+F],p1=[x0-F*tn,y0],p2=[x0-F*tn,y0+F];
+    arrow(s0[0],s0[1],p1[0],p1[1],col.ft,3);
+    arrow(p1[0],p1[1],p2[0],p2[1],col.fg,3);
+    arrow(s0[0],s0[1],p2[0],p2[1],col.net,3.5);
+    vlab('ΣF','',(s0[0]+p2[0])/2,y0+F+14,col.net,'center');
+    vlab('F','g'+Xl+'E',p1[0]-5,y0+F/2,col.fg,'right');
+    vlab('F','T'+Xl+'S',(s0[0]+p1[0])/2+8,(s0[1]+p1[1])/2-8,col.ft,'left');
   }
 
   /* ---------- top view ---------- */
@@ -556,7 +561,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,324);ctx.lineTo(W,324);ctx.moveTo(x0-4,0);ctx.lineTo(x0-4,H);ctx.stroke();
     text('Top view',x0+14,344,15,col.ink,'left',true);
     text('(looking down from the ceiling)',x0+14,362,12,col.muted,'left');
-    var cx=TV.cx,cy=TV.cy,K=TV.K;
+    var cx=TV.cx,cy=TV.cy,K=Math.min(TV.K,118/(r+0.1));   // zoom out for wide circles (the toy at A must stay inside the panel)
     var projT=function(q){return [cx+q.x*K, cy+q.z*K, q.y];};
     ctx.save();ctx.strokeStyle=col.muted;ctx.lineWidth=1.3;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(cx,cy,r*K,0,Math.PI*2);ctx.stroke();ctx.restore();
     ctx.fillStyle=col.muted;ctx.fillRect(cx-6,cy-6,12,12);
@@ -611,27 +616,43 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     var T=TOYS[toy],mg=ri(T.mass[0],T.mass[1]),mk=mg/1000,Fg=mk*g,type=['A','B','C'][ri(0,2)];
     var p={type:type,m:mg,giv:{},unk:[],solved:false,revealed:false,sol:[]},Lc,rc,h1,thd,T10;
     var art=/^[aeiou]/i.test(T.name)?'An':'A';
+    // solutions follow the practicum handout: set up with variables first, then substitute numbers
+    var Fgs='<i>F</i><sub>g'+T.X+'E</sub>',FTs='<i>F</i><sub>T'+T.X+'S</sub>';
+    var SOLVE_HEAD=['<b>Solve with variables first:</b>'],SUB_HEAD='<b>Then substitute:</b>';
+    var SOLVE_T=['Σ<i>F</i> = <i>ma</i>,  <i>a</i> = <i>v</i>²/<i>r</i> → Σ<i>F</i> = <i>m v</i>²/<i>r</i>',
+      'Similar triangles (VAD and string): Σ<i>F</i>/'+Fgs+' = <i>r</i>/<i>h</i> → Σ<i>F</i> = <i>mg r</i>/<i>h</i>',
+      '<i>m v</i>²/<i>r</i> = <i>mg r</i>/<i>h</i> → <i>v</i> = <i>r</i>√(<i>g</i>/<i>h</i>)',
+      '<i>v</i> = 2π<i>r</i>/<i>T</i> → <i>T</i> = 2π<i>r</i>/<i>v</i> = 2π√(<i>h</i>/<i>g</i>)'];
+    var FTEQ=FTs+'/'+Fgs+' = <i>L</i>/<i>h</i> → '+FTs+' = <i>mg L</i>/<i>h</i>';
+    var FTN=function(Lcm,hcm){return FTs+' = ('+f2(mk,3)+' kg)(10 N/kg)('+f2(Lcm,1)+' cm ÷ '+f2(hcm,1)+' cm) = '+f2(mk*g*Lcm/hcm,2)+' N';};
     if(type==='A'){        // given L and r: find F_T and the time for 10 circles
       Lc=ri(80,150);rc=ri(Math.ceil(Lc*0.5),Math.floor(Lc*0.85));h1=Math.sqrt(Lc*Lc-rc*rc)/100;
       var FT=Fg*(Lc/100)/h1,SF=Fg*(rc/100)/h1,vA=Math.sqrt(SF*(rc/100)/mk),TA=2*Math.PI*(rc/100)/vA;
       p.giv={L:Lc,r:rc};p.geom=[Lc/100,Math.asin(rc/Lc)];
       p.text=art+' '+T.name+' of mass '+mg+' g hangs on a string of length <i>L</i> = '+Lc+' cm. It flies in a horizontal circle of radius <i>r</i> = '+rc+' cm. Find the tension in the string and the time for 10 circles.';
       p.unk=[{lab:'Tension <i>F</i><sub>T'+T.X+'S</sub>',u:'N',val:FT},{lab:'Time for 10 circles',u:'s',val:10*TA}];
-      p.sol=['<i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = ('+f2(mk,3)+' kg)(10 N/kg) = '+f2(Fg,2)+' N',
-        '<i>h</i> = √(<i>L</i>² − <i>r</i>²) = √('+Lc+'² − '+rc+'²) = '+f2(h1*100,1)+' cm',
-        'Similar triangles: <i>F</i><sub>T</sub>/<i>F</i><sub>g</sub> = <i>L</i>/<i>h</i> → <i>F</i><sub>T</sub> = '+f2(FT,2)+' N',
-        'Σ<i>F</i>/<i>F</i><sub>g</sub> = <i>r</i>/<i>h</i> → Σ<i>F</i> = '+f2(SF,2)+' N',
-        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> → <i>v</i> = √(Σ<i>F r</i>/<i>m</i>) = '+f2(vA,2)+' m/s',
-        '<i>T</i> = 2π<i>r</i>/<i>v</i> = '+f2(TA,3)+' s, so 10 circles take '+f2(10*TA,2)+' s'];
+      p.sol=SOLVE_HEAD.concat(SOLVE_T,[
+        '<i>h</i> = √(<i>L</i>² − <i>r</i>²)',
+        FTEQ,
+        SUB_HEAD,
+        '<i>h</i> = √(('+Lc+' cm)² − ('+rc+' cm)²) = '+f2(h1*100,1)+' cm = '+f2(h1,3)+' m',
+        '<i>T</i> = 2π√('+f2(h1,3)+' m ÷ 10 N/kg) = '+f2(TA,3)+' s, so 10<i>T</i> = '+f2(10*TA,2)+' s',
+        FTN(Lc,h1*100)]);
     } else if(type==='B'){ // given L and θ: find v and ΣF
       Lc=ri(80,150);thd=ri(30,60);var tr=thd*Math.PI/180,rB=Lc/100*Math.sin(tr),SFb=Fg*Math.tan(tr),vB=Math.sqrt(SFb*rB/mk);
       p.giv={L:Lc,th:thd};p.geom=[Lc/100,tr];
       p.text=art+' '+T.name+' of mass '+mg+' g hangs on a string of length <i>L</i> = '+Lc+' cm. As it flies in a horizontal circle, the string makes an angle of '+thd+'° with the vertical. Find the net force on the toy and its speed.';
       p.unk=[{lab:'Net force Σ<i>F</i>',u:'N',val:SFb},{lab:'Speed <i>v</i>',u:'m/s',val:vB}];
-      p.sol=['<i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = ('+f2(mk,3)+' kg)(10 N/kg) = '+f2(Fg,2)+' N',
-        'In the VAD, tan '+thd+'° = opposite/adjacent = Σ<i>F</i>/<i>F</i><sub>g</sub> → Σ<i>F</i> = '+f2(SFb,2)+' N',
-        '<i>r</i> = <i>L</i> sin '+thd+'° = '+f2(rB*100,1)+' cm',
-        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> → <i>v</i> = √(Σ<i>F r</i>/<i>m</i>) = '+f2(vB,2)+' m/s'];
+      var hB=Lc/100*Math.cos(tr);
+      p.sol=SOLVE_HEAD.concat([
+        'Σ<i>F</i> = <i>ma</i>,  <i>a</i> = <i>v</i>²/<i>r</i> → Σ<i>F</i> = <i>m v</i>²/<i>r</i>',
+        '<i>r</i> = <i>L</i> sin θ,  <i>h</i> = <i>L</i> cos θ',
+        'Similar triangles (VAD and string): Σ<i>F</i>/<i>F</i><sub>g'+T.X+'E</sub> = <i>r</i>/<i>h</i> → Σ<i>F</i> = <i>mg r</i>/<i>h</i>',
+        '<i>m v</i>²/<i>r</i> = <i>mg r</i>/<i>h</i> → <i>v</i> = <i>r</i>√(<i>g</i>/<i>h</i>)',
+        SUB_HEAD,
+        '<i>r</i> = ('+Lc+' cm) sin '+thd+'° = '+f2(rB*100,1)+' cm,  <i>h</i> = ('+Lc+' cm) cos '+thd+'° = '+f2(hB*100,1)+' cm',
+        'Σ<i>F</i> = ('+f2(mk,3)+' kg)(10 N/kg)('+f2(rB*100,1)+' cm ÷ '+f2(hB*100,1)+' cm) = '+f2(SFb,2)+' N',
+        '<i>v</i> = ('+f2(rB,3)+' m)√(10 N/kg ÷ '+f2(hB,3)+' m) = '+f2(vB,2)+' m/s']);
     } else {               // given r and the time for 10 circles: find L and F_T
       rc=ri(50,110);var Lg=rc/Math.sin(ri(35,58)*Math.PI/180)/100,hg=Math.sqrt(Lg*Lg-(rc/100)*(rc/100));
       T10=Math.round(10*2*Math.PI*Math.sqrt(hg/g)*100)/100;
@@ -639,11 +660,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       p.giv={r:rc,T10:T10};p.geom=[LC,tc];
       p.text=art+' '+T.name+' of mass '+mg+' g flies on a string in a horizontal circle of radius <i>r</i> = '+rc+' cm. It takes '+f2(T10,2)+' s to fly 10 circles. Find the length of the string and the tension in it.';
       p.unk=[{lab:'String length <i>L</i>',u:'cm',val:LC*100},{lab:'Tension <i>F</i><sub>T'+T.X+'S</sub>',u:'N',val:FTc}];
-      p.sol=['<i>T</i> = '+f2(T10,2)+' s ÷ 10 = '+f2(TC,3)+' s; <i>v</i> = 2π<i>r</i>/<i>T</i> = '+f2(vC,2)+' m/s',
-        'Σ<i>F</i> = <i>m v</i>²/<i>r</i> = '+f2(SFc,2)+' N; <i>F</i><sub>g'+T.X+'E</sub> = <i>mg</i> = '+f2(Fg,2)+' N',
-        'In the VAD, tan θ = Σ<i>F</i>/<i>F</i><sub>g</sub> → θ = '+f2(tc*180/Math.PI,1)+'°',
-        '<i>L</i> = <i>r</i>/sin θ = '+f2(LC*100,1)+' cm',
-        'cos θ = <i>F</i><sub>g</sub>/<i>F</i><sub>T</sub> → <i>F</i><sub>T</sub> = '+f2(FTc,2)+' N'];
+      var hC=LC*Math.cos(tc);
+      p.sol=SOLVE_HEAD.concat(SOLVE_T,[
+        '→ <i>h</i> = <i>g</i>(<i>T</i>/2π)²,  <i>L</i> = √(<i>h</i>² + <i>r</i>²)',
+        FTEQ,
+        SUB_HEAD,
+        '<i>T</i> = '+f2(T10,2)+' s ÷ 10 = '+f2(TC,3)+' s',
+        '<i>h</i> = (10 N/kg)('+f2(TC,3)+' s ÷ 2π)² = '+f2(hC,3)+' m = '+f2(hC*100,1)+' cm',
+        '<i>L</i> = √(('+f2(hC*100,1)+' cm)² + ('+rc+' cm)²) = '+f2(LC*100,1)+' cm',
+        FTN(LC*100,hC*100)]);
     }
     prob=p;m=mk;setGeom(p.geom[0],p.geom[1]);
     phi=0;cut=null;watch=null;running=false;
